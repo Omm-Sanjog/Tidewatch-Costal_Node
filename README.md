@@ -172,8 +172,6 @@ The dashboard is `dashboard/index.html`, a single self-contained file.
 
 `data/tidewatch_water_dataset_SIMULATED.csv` holds 300 rows (150 fresh water, 150 muddy water) with temperature, humidity, TDS, conductivity, turbidity voltage and NTU.
 
-> ⚠️ **This dataset is simulated.** It was generated to look realistic (sensor noise, drift, missing DHT11 readings, outliers), but it is **not measured field data**. Use it for testing code or ML pipelines, and replace it with real station logs (export them with **Download data (CSV)** on the dashboard) before you draw conclusions or publish results.
-
 ---
 
 ## Gallery

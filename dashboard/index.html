@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Environmental Monitoring Station</title>
+<style>
+:root{color-scheme:light;--plane:#e6edee;--surface:#fbfdfd;--ink:#10262b;--ink2:#526a70;--grid:#e1e9ea;--axis:#9fb1b5;--line:#d3dee0;--limit:#c93434;--good:#006c10;--bad:#b62526;--btn:#0d3b45;--btnink:#fff;--pos:37,125,224;--neg:220,60,61;--track:#dfe8ea;
+--c0:#f47230;--c1:#257de0;--c2:#f2a600;--c3:#00b894}
+:root[data-colors=ocean]{--c0:#257de0;--c1:#00b894;--c2:#6a4ce2;--c3:#ee7fac}
+:root[data-colors=single]{--c0:#257de0;--c1:#257de0;--c2:#257de0;--c3:#257de0}
+:root[data-theme=dark]{color-scheme:dark;--plane:#071215;--surface:#0f1e22;--ink:#e9f1f2;--ink2:#93a9ae;--grid:#1c3036;--axis:#4a636a;--line:#20363c;--limit:#eb6263;--good:#53c556;--bad:#f08a8b;--btn:#d9ecef;--btnink:#0a2229;--track:#1e3439;
+--c0:#e76624;--c1:#338ced;--c2:#d28e05;--c3:#00a888}
+:root[data-theme=dark][data-colors=ocean]{--c0:#338ced;--c1:#00a888;--c2:#9887ef;--c3:#e24d8b}
+:root[data-theme=dark][data-colors=single]{--c0:#338ced;--c1:#338ced;--c2:#338ced;--c3:#338ced}
+.p0{--series:var(--c0)}.p1{--series:var(--c1)}.p2{--series:var(--c2)}.p3{--series:var(--c3)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.45 "Avenir Next","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:16px 20px 48px}
+button,select{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover,select:hover{border-color:var(--ink2)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,svg:focus-visible,a:focus-visible{outline:2px solid #338ced;outline-offset:2px}
+button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* station header */
+.hero{display:grid;grid-template-columns:280px minmax(0,1fr) 340px;background:#0b2d35;color:#f1f8f9;border-radius:16px;overflow:hidden;min-height:264px}
+.photo{position:relative;overflow:hidden;background:#123f49;display:grid;place-items:center;min-height:220px}
+.photo i{position:absolute;inset:-24px;background-size:cover;background-position:center;filter:blur(18px) brightness(.72)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px}
+.photo button,.mapbox button{background:none;color:#dcebee;border:1px dashed #5f8b95;position:relative}
+.id{padding:24px 28px;display:flex;flex-direction:column;min-width:0}
+h1{font-size:clamp(25px,2.7vw,36px);line-height:1.12;margin:0;font-weight:650;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
+#status{margin:8px 0 0;color:#b5d0d6;font-size:14.5px}
+#coords{margin:14px 0 18px;font-size:15px;color:#f1f8f9;font-variant-numeric:tabular-nums}
+#coords a{color:#8fd4e2;margin-left:10px}
+.id .row{margin-top:auto}
+.id button{background:transparent;color:#f1f8f9;border-color:#4b7681}
+.id button:hover{border-color:#b5d0d6}
+.id button.main{background:#f1f8f9;color:#0b2d35;border-color:#f1f8f9}
+.mapbox{position:relative;background:#123f49;display:grid;place-items:center;min-height:220px;text-align:center;color:#b5d0d6;font-size:14px}
+.mapbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+:root[data-theme=dark] .mapbox iframe{filter:invert(.9) hue-rotate(180deg) saturate(.7)}
+#note{margin:12px 0 0;padding:10px 14px;border:1px solid var(--line);background:var(--surface);border-radius:8px;font-size:14px}
+[hidden]{display:none!important}
+/* gauges */
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.gauge{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 10px 12px}
+.gauge svg{width:100%;max-width:190px;display:block}
+.gauge .v{font-size:34px;font-weight:620;fill:var(--ink)}.gauge .u,.gauge .e{font-size:13px;fill:var(--ink2)}.gauge .e{font-size:11.5px}
+.gauge .arc{transition:stroke-dashoffset .6s ease-out}
+.gauge.old .arc{opacity:.45}.gauge.old .v{fill:var(--ink2)}
+.state{font-size:13px;color:var(--ink2);min-height:19px}.state.ok{color:var(--good)}.state.bad{color:var(--bad);font-weight:600}
+h2{font-size:16px;margin:0;font-weight:620}
+.sub{color:var(--ink2);font-size:13px;margin:2px 0 0}
+/* toolbar */
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin:22px 0 12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;border-radius:0;background:none}
+.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink);font-weight:600}
+.seg button:focus-visible{outline-offset:-3px}
+.opts label{font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:7px;min-height:40px}
+.opts input{width:18px;height:18px;accent-color:var(--btn)}
+/* graphs */
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.top button{min-height:32px;padding:0 10px;font-size:13px;color:var(--ink2)}
+.key{display:inline-block;width:18px;height:4px;border-radius:2px;background:var(--series);margin-right:9px;vertical-align:middle}
+.wide{grid-column:1/-1}
+.plot{position:relative;height:236px;margin-top:8px}.wide .plot{height:420px}
+.plot svg{display:block;width:100%;height:100%;touch-action:pan-y}
+.plot .lim{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;fill:var(--ink)}
+.plot text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--ink2);font-size:14px;padding:0 40px}
+.tip{position:absolute;top:4px;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12.5px;line-height:1.4;padding:6px 10px;border-radius:6px;white-space:nowrap;z-index:2}
+section{margin-top:12px}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}
+.heat{position:relative;height:300px;margin-top:10px}.heat svg{display:block;width:100%;height:100%}.heat text{fill:var(--ink2);font-size:12px}
+.scale{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);margin-top:8px}
+.scale i{width:140px;height:8px;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--series) 8%,var(--surface)),var(--series))}
+.scroll{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--grid)}
+th{font-weight:600;color:var(--ink2);border-bottom-color:var(--axis)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tbody th{color:var(--ink);border-bottom-color:var(--grid)}
+#corr td,#corr thead th{text-align:center}
+ul{margin:10px 0 0;padding-left:18px}li{margin:7px 0}
+details{margin-top:12px}summary{cursor:pointer;font-weight:620}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
+.limits fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 12px 12px}
+.limits legend{font-size:14px;padding:0 4px}
+.limits label{font-size:13px;color:var(--ink2);display:inline-block;width:48%}
+input:not([type=checkbox]):not([type=file]){font:inherit;width:100%;height:42px;padding:0 10px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink)}
+/* configuration page */
+.cfghead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 12px}
+#cfgTitle:focus{outline:none}
+.cfghead h2{font-size:24px;letter-spacing:-.01em}
+.cfg{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start}
+.cfg fieldset{margin:0}.cfg fieldset h2{margin:0}
+.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,210px);gap:4px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--grid)}
+.field:last-of-type{border-bottom:0}
+.field label{font-weight:600}.field small{display:block;font-weight:400;font-size:13px;color:var(--ink2)}
+.field select{width:100%;border-color:var(--axis);border-radius:6px;min-height:42px;padding:0 10px}
+.field.changed label::after{content:"changed";font-size:12px;font-weight:600;color:var(--bad)}
+.cfg select:disabled,.cfg input:disabled{opacity:.55;cursor:default}
+#useV{min-height:32px;font-size:13px;margin-top:8px}
+.cfgfoot{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
+#cfgMsg{margin:0;flex:1 1 280px}#cfgMsg.ok{color:var(--good)}#cfgMsg.bad{color:var(--bad)}
+/* setup */
+dialog{border:0;border-radius:16px;padding:0;width:min(540px,calc(100vw - 24px));background:var(--surface);color:var(--ink);box-shadow:0 24px 70px rgba(3,20,25,.4)}
+dialog::backdrop{background:rgba(5,24,30,.62)}
+dialog form{padding:26px 28px;display:grid;gap:16px}
+dialog h2{font-size:23px;letter-spacing:-.01em}
+dialog label{display:block;font-size:14px;font-weight:600}
+dialog label input{margin-top:5px;font-weight:400}
+.pick input{display:block;font-size:14px;max-width:100%}
+.id button{padding:0 12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pick{display:flex;gap:14px;align-items:center}
+.pick .pv{width:112px;height:84px;flex:none;border-radius:8px;background:var(--track) center/contain no-repeat;display:grid;place-items:center;color:var(--ink2);font-size:13px}
+#fErr{color:var(--bad);font-size:14px;margin:0}
+dialog .row{justify-content:flex-end}
+@media(max-width:1060px){.hero{grid-template-columns:260px minmax(0,1fr)}.mapbox{grid-column:1/-1;min-height:240px}.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.charts,.two,.hero,.cfg{grid-template-columns:minmax(0,1fr)}.wrap{padding:10px 10px 40px}.id{padding:20px}.id .row{margin-top:4px}.bar .seg{width:100%}.bar .seg button{flex:1;padding:0 6px}.panel{padding:14px}}
+@media(prefers-reduced-motion:reduce){.gauge .arc{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div class="photo" id="photo"></div>
+  <div class="id">
+    <h1 id="title"></h1>
+    <p id="status" role="status">Not connected</p>
+    <p id="coords"></p>
+    <div class="row">
+      <button id="connect" class="main">Connect by Bluetooth</button>
+      <button id="edit">Edit station</button>
+      <button id="cfgOpen">Configuration</button>
+      <button id="demo" aria-pressed="false">Show demo data</button>
+      <button id="theme"></button>
+    </div>
+  </div>
+  <div class="mapbox" id="map"></div>
+</header>
+<p id="note" hidden></p>
+<main id="config" hidden>
+  <div class="cfghead"><div><h2 tabindex="-1" id="cfgTitle">Configuration</h2><p class="sub">Saved on the ESP32, so it stays after power off.</p></div><button id="cfgBack">Back to dashboard</button></div>
+  <form id="cfgForm" novalidate>
+    <div class="cfg">
+      <fieldset class="panel" id="cfgPins"><h2>Pins</h2><p class="sub">D and A names are for the original FireBeetle ESP32. Only pins that are safe for each job are listed.</p></fieldset>
+      <fieldset class="panel" id="cfgCal"><h2>Calibration</h2><p class="sub">Applied straight away, without a restart.</p></fieldset>
+    </div>
+    <div class="panel cfgfoot"><p id="cfgMsg" role="status"></p><button type="button" id="cfgDef">Fill in defaults</button><button class="main" id="cfgSave">Save to station</button></div>
+  </form>
+</main>
+<div id="dash">
+<div class="gauges" id="gauges"></div>
+<div class="bar">
+  <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
+  <div class="row opts">
+    <select id="style" aria-label="Graph style"><option value="line">Line with range</option><option value="area">Filled area</option><option value="bars">Bars</option><option value="range">Min–max columns</option></select>
+    <select id="colors" aria-label="Graph colours"><option value="vivid">Vivid colours</option><option value="ocean">Ocean colours</option><option value="single">Single blue</option></select>
+    <label><input type="checkbox" id="smooth">Smooth lines</label>
+  </div>
+  <div class="row">
+    <button id="pdf">Download report (PDF)</button>
+    <button id="csv">Download data (CSV)</button>
+  </div>
+</div>
+<div class="charts" id="charts"></div>
+<div class="two">
+  <div class="panel" id="heatpanel"><div class="top"><div><h2>Daily pattern</h2><p class="sub" id="heatsub"></p></div><select id="heatpick" aria-label="Reading shown in the daily pattern"></select></div>
+    <div class="heat" id="heat"><svg role="img"></svg><div class="empty"></div><div class="tip" hidden></div></div><div class="scale" id="scale"></div></div>
+  <div class="panel"><h2>Findings</h2><ul id="findings"></ul></div>
+</div>
+<section class="panel"><h2>Statistical summary</h2><p class="sub" id="statsub"></p><div class="scroll"><table id="stats"></table></div></section>
+<div class="two">
+  <div class="panel"><h2 id="pertitle"></h2><p class="sub">Mean of each period</p><div class="scroll"><table id="periods"></table></div></div>
+  <div class="panel"><h2>Correlation (Pearson r)</h2><p class="sub">+1 rise together, −1 move opposite, 0 unrelated</p><div class="scroll"><table id="corr"></table></div></div>
+</div>
+<details class="panel"><summary>Alert limits</summary><p class="sub">Drawn as red lines on the graphs and as the outer ring on the gauges. The starting values are placeholders, so set your own.</p><div class="limits" id="limits"></div></details>
+</div>
+</div>
+<dialog id="setup" aria-labelledby="setupTitle"><form id="form" novalidate>
+  <div><h2 id="setupTitle">Set up your station</h2><p class="sub">Saved in this browser. You can change it later with Edit station.</p></div>
+  <label>Station name<input id="fName" maxlength="60" autocomplete="off"></label>
+  <div class="pick"><div class="pv" id="fPrev">No photo</div><label>Product photo<input id="fFile" type="file" accept="image/*"></label></div>
+  <div class="pair"><label>Latitude<input id="fLat" inputmode="text" placeholder="20.3555" autocomplete="off"></label><label>Longitude<input id="fLon" inputmode="text" placeholder="85.8160" autocomplete="off"></label></div>
+  <p class="sub" style="margin-top:-8px">Decimal degrees. Use a minus sign for south or west.</p>
+  <p id="fErr" role="alert" hidden></p>
+  <div class="row"><button type="button" id="fSkip">Skip for now</button><button class="main">Save station</button></div>
+</form></dialog>
+<script>
+"use strict";
+/* ================= Settings ================= */
+const DEFAULT_NAME = "Environmental Monitoring Station";
+const UUID = n => `7e57000${n}-5b1f-4c8e-9a55-3f1c2d9b7a10`;   // must match the Arduino code
+const P = [
+  {name:"Temperature", unit:"°C",  dp:1, span:2,  floor:-50, cap:100, lim:[15,35]},
+  {name:"Humidity",    unit:"%",   dp:0, span:10, floor:0,   cap:100, lim:[30,90]},
+  {name:"Turbidity",   unit:"NTU", dp:0, span:20, floor:0,   cap:3000,lim:[0,100]},
+  {name:"TDS",         unit:"ppm", dp:0, span:20, floor:0,   cap:1e5, lim:[0,500]}
+];
+const MIN=60, HOUR=3600, DAY=86400, BASE=600;
+const R = {
+  live: {label:"Live",  name:"Last 15 minutes", span:15*MIN, bucket:2,      period:MIN,    per:"Minute by minute"},
+  day:  {label:"Day",   name:"Last 24 hours",   span:DAY,    bucket:15*MIN, period:4*HOUR, per:"4-hour periods"},
+  week: {label:"Week",  name:"Last 7 days",     span:7*DAY,  bucket:2*HOUR, period:DAY,    per:"Daily trend"},
+  month:{label:"Month", name:"Last 30 days",    span:30*DAY, bucket:DAY,    period:7*DAY,  per:"Weekly trend"},
+  year: {label:"Year",  name:"Last 12 months",  span:365*DAY,bucket:7*DAY,  period:"month",per:"Monthly trend"}
+};
+
+/* ================= Small helpers ================= */
+const $ = id => document.getElementById(id);
+const nowS = () => Date.now()/1000;
+const pref = {
+  get(k,d){ try{ const v=localStorage.getItem("envstation."+k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k,v){ try{ localStorage.setItem("envstation."+k,JSON.stringify(v)); return true; }catch(e){ return false; } }
+};
+const fmt = (v,i,extra=0) => v===null||v===undefined||!isFinite(v) ? "–" : v.toFixed(P[i].dp+extra).replace(/^-(0(\.0+)?)$/,"$1");
+const D = t => new Date(t*1000);
+const pad = n => String(n).padStart(2,"0");
+const hm = t => pad(D(t).getHours())+":"+pad(D(t).getMinutes());
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const dm = t => D(t).getDate()+" "+MON[D(t).getMonth()];
+const dmy = t => dm(t)+" "+D(t).getFullYear();
+const stamp = t => dm(t)+", "+hm(t);
+const mean = a => a.reduce((s,x)=>s+x,0)/a.length;
+const tz = t => -D(t).getTimezoneOffset()*60;
+
+let limits = pref.get("limits",null);
+if(!Array.isArray(limits)||limits.length!==4) limits = P.map(p=>p.lim.slice());
+let range = R[pref.get("range","live")] ? pref.get("range","live") : "live";
+let demo = false;
+let style = pref.get("style","line"), smooth = pref.get("smooth",true), heatPick = pref.get("heat",0);
+let station = Object.assign({name:DEFAULT_NAME,lat:null,lon:null,photo:""}, pref.get("station",{}));
+const real = {log:[], live:pref.get("lastlive",[]).map(a=>({t:a[0],v:a.slice(1,5),e:a[5]||0}))};   // log: {t, v:[temp,hum,ntu,tds]}
+const fake = {log:[], live:[]};
+const src = () => demo ? fake : real;
+
+/* ================= Storage in this browser ================= */
+let db = null;
+function openDB(){
+  return new Promise(res=>{
+    try{
+      const q = indexedDB.open("envstation",1);
+      q.onupgradeneeded = ()=>{ q.result.createObjectStore("device",{keyPath:"t"}); q.result.createObjectStore("minute",{keyPath:"t"}); };
+      q.onsuccess = ()=>{ db=q.result; res(); };
+      q.onerror = ()=>res();
+    }catch(e){ res(); }
+  });
+}
+const readAll = s => new Promise(res=>{ if(!db) return res([]); const q=db.transaction(s).objectStore(s).getAll(); q.onsuccess=()=>res(q.result); q.onerror=()=>res([]); });
+const minutes = new Map(), device = new Map();
+function rebuildLog(){ real.log = [...device.values(),...minutes.values()].sort((a,b)=>a.t-b.t); }
+function saveMinute(r){
+  minutes.set(r.t,r); rebuildLog();
+  if(db) db.transaction("minute","readwrite").objectStore("minute").put(r);
+}
+function saveDevice(list){          // station records replace the minute data they cover
+  if(!list.length) return;
+  const tx = db && db.transaction(["device","minute"],"readwrite");
+  for(const r of list){
+    device.set(r.t,r);
+    if(tx) tx.objectStore("device").put(r);
+  }
+  for(const t of [...minutes.keys()]){
+    if(list.some(r=>t>r.t-BASE && t<=r.t)){ minutes.delete(t); if(tx) tx.objectStore("minute").delete(t); }
+  }
+  rebuildLog();
+}
+
+/* ================= Bluetooth ================= */
+let dev=null, cmdChar=null, cfgChar=null, cfgNow=null, cfgWant=null, turbVolts=null, linked=false, wantLink=false, deviceInfo="", hist=null, minuteAcc=null, syncTimer=null;
+const REC = 12;
+function parseRec(d,o){
+  const t=d.getUint32(o,true), a=d.getInt16(o+4,true), h=d.getUint16(o+6,true), n=d.getUint16(o+8,true), s=d.getUint16(o+10,true);
+  return {t, v:[a===-32768?null:a/10, h===65535?null:h/10, n===65535?null:n&0x7fff, s===65535?null:s], e:n!==65535&&n&0x8000?1:0};   // e: turbidity is an estimate
+}
+function onLive(e){
+  const d=e.target.value; if(d.byteLength<18) return;
+  const q=parseRec(d,0); addLive({t:nowS(), v:q.v, e:q.e});
+  turbVolts = d.getUint16(12,true)/1000; showVolts();
+  deviceInfo = `${d.getUint16(16,true).toLocaleString()} records stored on the station`;
+  setStatus();
+}
+function addLive(r){
+  real.live.push(r);
+  while(real.live.length && real.live[0].t < r.t-16*MIN) real.live.shift();
+  const m=Math.floor(r.t/60)*60;
+  if(minuteAcc && (minuteAcc.m!==m || minuteAcc.e!==r.e)) flushMinute();
+  if(!minuteAcc) minuteAcc={m,rows:[],e:r.e};
+  minuteAcc.rows.push(r.v);
+  if(r.t-lastSaved>10) saveLast();
+  if(!demo) tick();
+}
+let lastSaved=0;                     // the latest readings survive closing the page
+function saveLast(){ if(!real.live.length) return; lastSaved=nowS(); pref.set("lastlive",real.live.map(r=>[Math.round(r.t),...r.v,r.e?1:0])); }
+addEventListener("pagehide",()=>{ saveLast(); if(minuteAcc) flushMinute(); });
+function flushMinute(){
+  const {m,rows,e}=minuteAcc; minuteAcc=null;
+  saveMinute({t:m+59, e, v:P.map((_,i)=>{const a=rows.map(x=>x[i]).filter(x=>x!==null); return a.length?mean(a):null;})});
+  if(!demo && range!=="live") render();
+}
+const send = s => cmdChar.writeValue(new TextEncoder().encode(s));
+async function requestHistory(attempt=0){
+  if(!linked) return;
+  const since = Math.max(0,...device.keys());
+  hist = {rows:[], attempt, timer:null};
+  armHistTimeout();
+  try{ await send("H"+since); }catch(e){ clearTimeout(hist&&hist.timer); hist=null; }
+  setStatus();
+}
+function armHistTimeout(){ clearTimeout(hist.timer); hist.timer=setTimeout(()=>finishHistory(-1),8000); }
+function onHist(e){
+  if(!hist) return;
+  const d=e.target.value; armHistTimeout();
+  if(d.getUint8(0)===1){
+    const n=d.getUint8(1);
+    for(let i=0;i<n && 4+(i+1)*REC<=d.byteLength;i++) hist.rows.push(parseRec(d,4+i*REC));
+    setStatus();
+  }else if(d.getUint8(0)===2) finishHistory(d.getUint32(4,true));
+}
+function finishHistory(total){
+  const h=hist; clearTimeout(h.timer); hist=null;
+  if(h.rows.length!==total && h.attempt<2 && linked){ requestHistory(h.attempt+1); return; }
+  if(h.rows.length===total || total<0 || h.attempt>=2) saveDevice(h.rows);
+  if(h.rows.length!==total) note("Some stored records did not arrive. Move closer to the station and connect again.");
+  setStatus(); if(!demo && range!=="live") render();
+}
+async function link(){
+  const g=await dev.gatt.connect();
+  const s=await g.getPrimaryService(UUID(1));
+  const live=await s.getCharacteristic(UUID(2)), hc=await s.getCharacteristic(UUID(3));
+  cmdChar=await s.getCharacteristic(UUID(4));
+  live.addEventListener("characteristicvaluechanged",onLive);
+  hc.addEventListener("characteristicvaluechanged",onHist);
+  await send("T"+Math.round(nowS()));
+  await live.startNotifications();
+  await hc.startNotifications();
+  cfgChar=await s.getCharacteristic(UUID(5)).catch(()=>null);
+  if(cfgChar){ cfgChar.addEventListener("characteristicvaluechanged",onCfg); await cfgChar.startNotifications(); }
+  linked=true; note(""); setStatus();
+  await readConfig();
+  await requestHistory();
+  clearInterval(syncTimer); syncTimer=setInterval(()=>{ if(linked&&!hist) requestHistory(); },10.5*MIN*1000);
+}
+async function connect(){
+  if(linked||wantLink){ wantLink=false; if(dev&&dev.gatt.connected) dev.gatt.disconnect(); linked=false; cfgNow=null; showConfig(); setStatus(); return; }
+  if(!navigator.bluetooth){
+    note("This browser can't use Bluetooth from a web page. Use Chrome or Edge on a computer or Android phone. On an iPhone, use the Bluefy browser app. You can still explore the demo data here."); return;
+  }
+  try{
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[UUID(1)]}]});
+    dev.removeEventListener("gattserverdisconnected",lost);
+    dev.addEventListener("gattserverdisconnected",lost);
+    if(demo) toggleDemo();
+    wantLink=true; setStatus("Connecting to "+dev.name);
+    await link();
+  }catch(e){
+    wantLink=false; linked=false; setStatus();
+    if(e.name!=="NotFoundError") note("Could not connect: "+e.message+". Check that the station is powered and that no other device is connected to it.");
+  }
+}
+async function lost(){
+  linked=false; cfgNow=null; showConfig(); clearInterval(syncTimer); if(hist){clearTimeout(hist.timer);hist=null;}
+  if(minuteAcc) flushMinute();
+  if(!wantLink){ setStatus(); return; }
+  for(let i=1;i<=6 && wantLink;i++){
+    setStatus(`Connection lost. Reconnecting, attempt ${i} of 6`);
+    await new Promise(r=>setTimeout(r,i*1500));
+    if(!wantLink) break;
+    try{ await link(); return; }catch(e){}
+  }
+  wantLink=false; setStatus(); showConfig(); note("The station went out of range or lost power. Press Connect to try again.");
+}
+const lastSeen=()=>Math.max(real.log.length?real.log[real.log.length-1].t:0, real.live.length?real.live[real.live.length-1].t:0);
+function setStatus(msg){
+  $("status").textContent = msg || (demo ? "Demo: simulated data, not from your sensors" :
+    linked ? `Connected to ${dev.name||"station"}. `+(hist?`Loading history: ${hist.rows.length.toLocaleString()} records`:deviceInfo) :
+    lastSeen() ? `Not connected. Last data saved ${stamp(lastSeen())}` : "Not connected");
+  $("connect").textContent = linked||wantLink ? "Disconnect" : "Connect by Bluetooth";
+}
+function note(s){ $("note").textContent=s; $("note").hidden=!s; }
+
+/* ================= Configuration page ================= */
+const NAMES={36:"A0",39:"A1",34:"A2",35:"A3",15:"A4",25:"D2",26:"D3",27:"D4",13:"D7",5:"D8",21:"SDA",22:"SCL",18:"SCK",19:"MISO",23:"MOSI"};
+const DIG=[21,22,25,26,27,13,5,15,18,19,23,4,14,16,17,32,33], ANA=[36,39,34,35,32,33];   // same lists as the Arduino code
+const CFG=[
+  {name:"OLED SDA",hint:"Display data",pins:DIG,def:21},
+  {name:"OLED SCL",hint:"Display clock",pins:DIG,def:22},
+  {name:"Turbidity signal",hint:"Analog. Keep the 10k/20k divider on this wire.",pins:ANA,def:39},
+  {name:"TDS signal",hint:"Analog",pins:ANA,def:34},
+  {name:"DHT11 data",hint:"Temperature and humidity",pins:DIG,def:27},
+  {name:"Divider ratio",hint:"10k + 20k gives 1.5",min:1,max:10,def:1.5},
+  {name:"Clean water voltage",hint:"Turbidity sensor in clean water, in volts",min:1,max:5,def:4.2},
+  {name:"Water temperature",hint:"°C, used to correct TDS",min:0,max:60,def:25},
+  {name:"Turbidity source",hint:"The estimate is a rough guess, not a measurement",opts:[[1,"Estimate from TDS"],[0,"Turbidity sensor"]],def:1},
+  {name:"Estimate factor",hint:"NTU for each ppm of TDS",min:.001,max:10,def:.05}
+];
+const pinName=p=>NAMES[p]?`${NAMES[p]} (GPIO ${p})`:`GPIO ${p}`;
+CFG.forEach((c,i)=>{
+  const f=document.createElement("div"); f.className="field";
+  f.innerHTML=`<label for="c${i}">${c.name}<small>${c.hint}</small></label>`+(c.pins||c.opts?`<select id="c${i}">${(c.opts||c.pins.map(p=>[p,pinName(p)])).map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("")}</select>`:`<input id="c${i}" type="number" step="any" min="${c.min}" max="${c.max}">`);
+  if(i===6){ const b=document.createElement("button"); b.type="button"; b.id="useV"; b.hidden=true; b.onclick=()=>{ $("c6").value=turbVolts.toFixed(2); markConfig(); }; f.querySelector("label").after(b); f.append(b); b.style.gridColumn="1/-1"; }
+  c.el=f; $(c.pins?"cfgPins":"cfgCal").append(f); f.querySelector("select,input").oninput=markConfig; $("c"+i).value=c.def;
+});
+function showVolts(){ const b=$("useV"); b.hidden=!cfgNow||!(turbVolts>=1&&turbVolts<=5); if(!b.hidden) b.textContent=`Use the voltage right now (${turbVolts.toFixed(2)} V)`; }
+const cfgMsg=(s,c="")=>{ $("cfgMsg").textContent=s; $("cfgMsg").className=c; };
+const cfgValues=()=>CFG.map((c,i)=>$("c"+i).value.trim()===""?NaN:Number($("c"+i).value));
+const sameCfg=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<.0006);
+function markConfig(){
+  const v=cfgValues(); let n=0;
+  CFG.forEach((c,i)=>{ const x=!!cfgNow&&!(Math.abs(v[i]-cfgNow[i])<.0006); c.el.classList.toggle("changed",x); n+=x; });
+  $("cfgSave").disabled=!cfgNow||!n||!!cfgWant;
+  if(cfgNow&&!cfgWant) cfgMsg(n?`${n} change${n>1?"s":""} not saved yet`:"These are the settings on the station now.");
+}
+function showConfig(){              // fields are only editable while the station is connected
+  const on=linked&&cfgNow&&!cfgWant;
+  CFG.forEach((c,i)=>{ $("c"+i).disabled=!on; if(!on) c.el.classList.remove("changed"); });
+  $("cfgDef").disabled=!on; $("cfgSave").disabled=true; showVolts();
+  if(on) markConfig();
+  else if(cfgWant&&wantLink) cfgMsg("Saved. The station is restarting with the new settings.");
+  else if(linked&&!cfgChar) cfgMsg("The station is running the older Arduino code. Upload the new version. If you already did, turn this device's Bluetooth off and on, then connect again.","bad");
+  else if(cfgWant){ cfgWant=null; cfgMsg("The station has not come back, so the change is not confirmed. Check its power and connect again.","bad"); }
+  else cfgMsg("Connect the station by Bluetooth to see and change its settings.");
+}
+async function readConfig(){
+  if(!cfgChar){ cfgNow=null; showConfig(); return; }
+  try{
+    const v=new TextDecoder().decode(await cfgChar.readValue()).split(",").map(Number);
+    if(v.length===8){ cfgNow=null; cfgWant=null; cfgChar=null; showConfig(); return; }
+    if(v.length!==10||!v.every(isFinite)) throw 0;
+    cfgNow=v; const asked=cfgWant; cfgWant=null;
+    v.forEach((x,i)=>$("c"+i).value=CFG[i].min===undefined?x:+x.toFixed(4)); showConfig();
+    if(asked) sameCfg(asked,v)?cfgMsg("Done. The station confirmed the new settings.","ok"):cfgMsg("The station kept its old settings. Try saving again.","bad");
+  }catch(e){ cfgNow=null; cfgWant=null; showConfig(); cfgMsg("The settings could not be read. Disconnect and connect again.","bad"); }
+}
+function onCfg(e){
+  const s=new TextDecoder().decode(e.target.value);
+  if(s==="L") readConfig();
+  else if(s==="R"){ if(cfgWant) cfgMsg("Saved. The station is restarting with the new settings."); }
+  else if(s[0]==="E"){ cfgWant=null; showConfig(); cfgMsg({Epin:"The station refused a pin that is not safe to use.",Esame:"The station refused because two items share a pin.",Esave:"The station could not store the settings. Try again."}[s]||"The station refused a value that is out of range.","bad"); }
+}
+$("cfgForm").onsubmit=async e=>{
+  e.preventDefault(); if(!linked||!cfgNow||cfgWant) return; const v=cfgValues();
+  for(let i=0;i<5;i++) for(let j=i+1;j<5;j++) if(v[i]===v[j]) return cfgMsg(`${CFG[i].name} and ${CFG[j].name} are both on ${pinName(v[i])}. Give each its own pin.`,"bad");
+  for(let i=5;i<CFG.length;i++) if(CFG[i].min!==undefined&&!(v[i]>=CFG[i].min&&v[i]<=CFG[i].max)) return cfgMsg(`${CFG[i].name} must be from ${CFG[i].min} to ${CFG[i].max}.`,"bad");
+  if(hist) return cfgMsg("The history is still loading. Try again in a few seconds.","bad");
+  cfgWant=v; showConfig(); cfgMsg("Sending to the station");
+  try{ await send("C"+v.map((x,i)=>i<5?x:+x.toFixed(4)).join(",")); }
+  catch(err){ cfgWant=null; showConfig(); cfgMsg("The settings could not be sent. Try again.","bad"); return; }
+  setTimeout(()=>{ if(cfgWant===v&&linked&&cfgNow){ cfgWant=null; showConfig(); cfgMsg("The station did not answer. Try again.","bad"); } },8000);
+};
+$("cfgDef").onclick=()=>{ CFG.forEach((c,i)=>$("c"+i).value=c.def); markConfig(); };
+function page(){ const on=location.hash==="#config"; $("config").hidden=!on; $("dash").hidden=on; if(on){ showConfig(); $("cfgTitle").focus({preventScroll:true}); } else if(A) render(); }
+$("cfgOpen").onclick=()=>location.hash="config"; $("cfgBack").onclick=()=>location.hash="";
+addEventListener("hashchange",page);
+
+/* ================= Demo data ================= */
+function demoValue(t){
+  const h=((t+tz(t))%DAY)/HOUR, season=Math.sin(2*Math.PI*(t/DAY-100)/365), n=k=>Math.sin(t/k)+Math.sin(t/(k*.37)+1);
+  const temp=27+4*season+3.4*Math.sin(2*Math.PI*(h-9)/24)+.35*n(5200);
+  const rain=Math.max(0,Math.sin(t/(DAY*4.3))+Math.sin(t/(DAY*2.9)+2)-1.25);
+  return [temp, Math.min(98,Math.max(25,72-5*(temp-27)*.75+16*rain+1.2*n(4100))), Math.max(0,24+130*rain+3*n(3300)), Math.max(0,235-70*rain+18*season+5*n(7300))]
+    .map((v,i)=>+(v+(Math.random()-.5)*[.2,1,3,4][i]).toFixed(1));
+}
+let demoTimer=null;
+function toggleDemo(){
+  demo=!demo;
+  $("demo").textContent=demo?"Hide demo data":"Show demo data"; $("demo").setAttribute("aria-pressed",demo);
+  clearInterval(demoTimer);
+  if(demo){
+    const n=nowS(); fake.log=[]; fake.live=[];
+    for(let t=n-400*DAY;t<n;t+=BASE) fake.log.push({t,v:demoValue(t)});
+    for(let t=n-15*MIN;t<n;t+=2) fake.live.push({t,v:demoValue(t)});
+    demoTimer=setInterval(()=>{ fake.live.push({t:nowS(),v:demoValue(nowS())}); if(fake.live.length>470) fake.live.shift(); tick(); },2000);
+  }
+  cells=[]; setStatus(); render();
+}
+
+/* ================= Analysis ================= */
+function bin(rows,size){            // rows -> [{t0,t1,mean[],lo[],hi[],n}]
+  const out=[]; let cur=null;
+  for(const r of rows){
+    let t0,t1;
+    if(size==="month"){ const d=D(r.t); t0=new Date(d.getFullYear(),d.getMonth(),1)/1000; t1=new Date(d.getFullYear(),d.getMonth()+1,1)/1000; }
+    else{ const off=tz(r.t)+(size===7*DAY?3*DAY:0); t0=Math.floor((r.t+off)/size)*size-off; t1=t0+size; }
+    if(!cur||cur.t0!==t0){ cur={t0,t1,s:[0,0,0,0],c:[0,0,0,0],e:0,lo:[1/0,1/0,1/0,1/0],hi:[-1/0,-1/0,-1/0,-1/0],n:0}; out.push(cur); }
+    cur.n++; if(r.e) cur.e=1;
+    r.v.forEach((v,i)=>{ if(v===null) return; cur.s[i]+=v; cur.c[i]++; if(v<cur.lo[i])cur.lo[i]=v; if(v>cur.hi[i])cur.hi[i]=v; });
+  }
+  for(const b of out) b.mean=b.s.map((s,i)=>b.c[i]?s/b.c[i]:null);
+  return out;
+}
+function slice(from,to){
+  if(range==="live") return src().live.filter(r=>r.t>=from&&r.t<=to);
+  return bin(src().log.filter(r=>r.t>=from&&r.t<=to),BASE).map(b=>({t:(b.t0+b.t1)/2,v:b.mean,e:b.e}));
+}
+function stats(rows,i,prev){
+  const pts=rows.filter(r=>r.v[i]!==null); if(!pts.length) return null;
+  const v=pts.map(r=>r.v[i]), n=v.length, m=mean(v), s=[...v].sort((a,b)=>a-b);
+  const lo=pts.reduce((a,b)=>b.v[i]<a.v[i]?b:a), hi=pts.reduce((a,b)=>b.v[i]>a.v[i]?b:a);
+  const tm=mean(pts.map(r=>r.t)); let sxy=0,sxx=0,syy=0;
+  for(const r of pts){ const dx=r.t-tm,dy=r.v[i]-m; sxy+=dx*dy; sxx+=dx*dx; syy+=dy*dy; }
+  const pv=prev.map(r=>r.v[i]).filter(x=>x!==null);
+  return {n,mean:m,median:n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2,sd:n>1?Math.sqrt(syy/(n-1)):0,
+    min:lo.v[i],tmin:lo.t,max:hi.v[i],tmax:hi.t,
+    slope:sxx?sxy/sxx:0, r2:sxx&&syy?sxy*sxy/(sxx*syy):0, cover:(pts[n-1].t-pts[0].t)/R[range].span,
+    ok:100*v.filter(x=>x>=limits[i][0]&&x<=limits[i][1]).length/n,
+    delta:pv.length>=n*.5?m-mean(pv):null};
+}
+function pearson(rows,a,b){
+  const p=rows.filter(r=>r.v[a]!==null&&r.v[b]!==null&&!(r.e&&(a===2||b===2)));   // an estimate made from TDS would always "correlate" if(p.length<10) return null;
+  const x=p.map(r=>r.v[a]),y=p.map(r=>r.v[b]),mx=mean(x),my=mean(y); let c=0,u=0,w=0;
+  for(let i=0;i<x.length;i++){c+=(x[i]-mx)*(y[i]-my);u+=(x[i]-mx)**2;w+=(y[i]-my)**2;}
+  return u&&w?c/Math.sqrt(u*w):null;
+}
+const slopeUnit = () => range==="live"?["min",MIN]:range==="day"?["hour",HOUR]:range==="year"?["month",30*DAY]:["day",DAY];
+let A=null;
+const label=i=>i===2&&A&&A.est?`Turbidity, ${A.est===2?"estimated":"partly estimated"}`:P[i].name;
+const EST_NOTE="Turbidity marked as estimated was calculated from TDS, not measured. TDS counts dissolved salts and turbidity is caused by floating particles, so it does not show how clear the water really is.";
+const binned=()=>style==="bars"||style==="range";   // these styles group live readings into 30 s
+function analyse(){
+  const l=src().live, t1=range==="live"&&l.length&&nowS()-l[l.length-1].t>60?l[l.length-1].t:nowS(), cfg=R[range], t0=t1-cfg.span, rows=slice(t0,t1), prev=range==="live"?[]:slice(t0-cfg.span,t0);
+  const st=P.map((_,i)=>stats(rows,i,prev));
+  const buckets=range==="live"&&binned()?bin(rows,30):range==="live"?rows.map(r=>({t0:r.t,t1:r.t,mean:r.v,lo:r.v,hi:r.v,n:1})):bin(rows,cfg.bucket).filter((b,i,a)=>b.t0>=t0||a.length===1);   // skip the cut-off first bucket
+  const corr=P.map((_,a)=>P.map((_,b)=>a===b?1:pearson(rows,a,b)));
+  A={est:rows.some(r=>r.e)?(rows.every(r=>r.e||r.v[2]===null)?2:1):0,t0,t1,rows,st,buckets,corr,periods:bin(rows,cfg.period),findings:[]};
+  const F=A.findings,[u,us]=slopeUnit();
+  if(!rows.length){ F.push("No data in this time range yet."); return; }
+  const cover=Math.max(...st.map(s=>s?s.cover:0));
+  if(cover<.5) F.push(`Only ${Math.round(cover*100)}% of this time range has data so far, so trends are not judged yet.`);
+  st.forEach((s,i)=>{
+    const p=P[i]; if(!s){ F.push(`${p.name}: no valid readings. Check the sensor.`); return; }
+    let x=`${label(i)}${i===2&&A.est?" from TDS and not measured,":""} averaged ${fmt(s.mean,i)} ${p.unit}`;
+    if(s.cover>=.5&&s.n>=10) x+= s.r2>=.3 ? ` and ${s.slope>0?"rose":"fell"} by about ${fmt(Math.abs(s.slope*us),i,1)} ${p.unit} per ${u}` : " with no clear trend";
+    if(s.ok<100&&!(i===2&&A.est)) x+=`. It was outside its limits ${s.ok>99?"<1":Math.round(100-s.ok)}% of the time, reaching ${s.max>limits[i][1]?fmt(s.max,i):fmt(s.min,i)} ${p.unit} on ${(range==="year"?dmy:stamp)(s.max>limits[i][1]?s.tmax:s.tmin)}`;
+    F.push(x+".");
+  });
+  let best=null; for(let a=0;a<4;a++)for(let b=a+1;b<4;b++){const r=corr[a][b]; if(r!==null&&Math.abs(r)>=.5&&(!best||Math.abs(r)>Math.abs(best.r)))best={a,b,r};}
+  if(best) F.push(`Strongest link: ${P[best.a].name.toLowerCase()} and ${best.b===3?"TDS":P[best.b].name.toLowerCase()} ${best.r>0?"rise and fall together":"move in opposite directions"} (r = ${best.r.toFixed(2)}). This does not prove that one causes the other.`);
+}
+
+/* ================= Chart geometry (used by screen and PDF) ================= */
+function niceTicks(lo,hi,n){
+  const raw=(hi-lo)/n, mag=10**Math.floor(Math.log10(raw)), st=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw);
+  const o=[]; for(let v=Math.ceil(lo/st-1e-9)*st;v<=hi+st*1e-9;v+=st)o.push(+v.toFixed(6)); return {ticks:o,st};
+}
+function timeTicks(w){
+  const o=[], d=D(A.t0), many=w>430; let step;
+  if(range==="year"){ const c=new Date(d.getFullYear(),d.getMonth()+1,1); let k=0; while(c/1000<A.t1){ if(many?k%2===0:k%3===0)o.push({t:c/1000,s:MON[c.getMonth()]}); c.setMonth(c.getMonth()+1);k++; } return o; }
+  if(range==="live") step=(many?3:5)*MIN; else if(range==="day") step=(many?4:6)*HOUR; else if(range==="week") step=(many?1:2)*DAY; else step=(many?5:10)*DAY;
+  const off=tz(A.t0);
+  for(let t=Math.ceil((A.t0+off)/step)*step-off;t<A.t1;t+=step) o.push({t,s:range==="live"||range==="day"?hm(t):dm(t)});
+  return o;
+}
+function geometry(i,W,H,kind="line"){
+  const p=P[i], m={l:46,r:12,t:10,b:26}, pts=A.buckets.filter(b=>b.mean[i]!==null);
+  if(!pts.length) return null;
+  let lo=Math.min(...pts.map(b=>b.lo[i])), hi=Math.max(...pts.map(b=>b.hi[i]));
+  if(kind==="bars"&&lo>0) lo=0;      // bar length must start at zero
+  if(hi-lo<p.span){ const c=(hi+lo)/2; lo=c-p.span/2; hi=c+p.span/2; }
+  const padY=(hi-lo)*.1; lo=kind==="bars"&&lo===0?0:Math.max(p.floor,lo-padY); hi=Math.min(p.cap,hi+padY); if(hi-lo<p.span) hi===p.cap?lo=hi-p.span:hi=lo+p.span;
+  const X=t=>m.l+(Math.min(A.t1,Math.max(A.t0,t))-A.t0)/(A.t1-A.t0)*(W-m.l-m.r), Y=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);
+  const {ticks,st}=niceTicks(lo,hi,4), dec=Math.max(0,st<1?(st===.25?2:1):st%1?1:0);
+  const segs=[]; let last=null; const gap=range==="live"?(binned()?45:15):R[range].bucket*1.5;
+  for(const b of pts){ const t=(b.t0+b.t1)/2, q={x:X(t),y:Y(b.mean[i]),lo:Y(b.lo[i]),hi:Y(b.hi[i]),b}; if(last===null||t-last>gap)segs.push([]); segs[segs.length-1].push(q); last=t; }
+  return {W,H,m,segs,bw:(W-m.l-m.r)*(range==="live"?30:R[range].bucket)/(A.t1-A.t0),zero:Y(Math.max(lo,0)),yt:ticks.map(v=>({y:Y(v),s:v.toFixed(dec)})),xt:timeTicks(W).map(k=>({x:X(k.t),s:k.s})).filter(k=>k.x>m.l+10&&k.x<W-m.r-8),
+    lim:limits[i].filter(v=>v>lo&&v<hi&&v!==p.floor).map(v=>({y:Y(v),v}))};
+}
+
+const curve=(pts,first="M")=>{             // smooth but never overshoots the data
+  const f=v=>v.toFixed(1), n=pts.length; let s=first+f(pts[0][0])+" "+f(pts[0][1]);
+  if(!smooth||n<3||n>300){ for(let i=1;i<n;i++) s+="L"+f(pts[i][0])+" "+f(pts[i][1]); return s; }
+  const d=[],t=[]; for(let i=0;i<n-1;i++) d.push((pts[i+1][1]-pts[i][1])/((pts[i+1][0]-pts[i][0])||1));
+  for(let i=0;i<n;i++) t.push(i===0?d[0]:i===n-1?d[n-2]:d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]));
+  for(let i=0;i<n-1;i++){ const h=(pts[i+1][0]-pts[i][0])/3; s+=`C${f(pts[i][0]+h)} ${f(pts[i][1]+h*t[i])} ${f(pts[i+1][0]-h)} ${f(pts[i+1][1]-h*t[i+1])} ${f(pts[i+1][0])} ${f(pts[i+1][1])}`; }
+  return s;
+};
+
+/* ================= Screen ================= */
+const ARC=2*Math.PI*78*.75;          // 270 degree gauge
+const polar=(r,f)=>{const a=(135+270*f)*Math.PI/180;return (100+r*Math.cos(a)).toFixed(1)+" "+(96+r*Math.sin(a)).toFixed(1);};
+const arcPath=(r,a,b)=>`M${polar(r,a)}A${r} ${r} 0 ${(b-a)*270>180?1:0} 1 ${polar(r,b)}`;
+const gauges=P.map((p,i)=>{
+  const el=document.createElement("article"); el.className="panel gauge p"+i;
+  el.innerHTML=`<h2>${p.name}</h2><svg viewBox="0 0 200 172" aria-hidden="true"><path d="${arcPath(78,0,1)}" fill="none" stroke="var(--track)" stroke-width="13" stroke-linecap="round"/><path class="arc" d="${arcPath(78,0,1)}" fill="none" stroke="var(--series)" stroke-width="13" stroke-linecap="round" stroke-dasharray="${ARC} 999" stroke-dashoffset="${ARC}"/><path class="okarc" fill="none" stroke="var(--ink2)" stroke-width="2.5"/><text class="v" x="100" y="104" text-anchor="middle">–</text><text class="u" x="100" y="126" text-anchor="middle">${p.unit}</text><text class="e lo" x="43" y="170" text-anchor="middle"></text><text class="e hi" x="157" y="170" text-anchor="middle"></text></svg><div class="state"></div>`;
+  $("gauges").append(el); const q=c=>el.querySelector(c); return {el,arc:q(".arc"),ok:q(".okarc"),v:q(".v"),lo:q(".lo"),hi:q(".hi"),state:q(".state"),h:q("h2")};
+});
+function gaugeScale(i,v){
+  if(i<2) return i?[0,100]:[Math.min(0,limits[0][0]),Math.max(50,limits[0][1])];
+  const top=Math.max(limits[i][1]*1.5,(v||0)*1.1,10), m=10**Math.floor(Math.log10(top)); return [0,[1,1.5,2,3,5,7.5,10].map(k=>k*m).find(k=>k>=top)];
+}
+const panels=P.map((p,i)=>{
+  const el=document.createElement("article"); el.className="panel p"+i;
+  el.innerHTML=`<div class="top"><div><h2><span class="key"></span><span class="ttl"></span></h2><p class="sub"></p></div><button aria-pressed="false">Enlarge</button></div><div class="plot"><svg tabindex="0" role="img"></svg><div class="empty"></div><div class="tip" hidden></div></div>`;
+  $("charts").append(el);
+  const o={svg:el.querySelector("svg"),sub:el.querySelector(".sub"),title:el.querySelector(".ttl"),empty:el.querySelector(".empty"),tip:el.querySelector(".tip"),g:null};
+  const big=el.querySelector("button"); big.setAttribute("aria-label","Enlarge "+p.name+" graph"); big.onclick=()=>{ const w=el.classList.toggle("wide"); big.textContent=w?"Shrink":"Enlarge"; big.setAttribute("aria-pressed",w); draw(i); };
+  o.svg.addEventListener("pointermove",e=>{ if(!o.g)return; const x=e.clientX-o.svg.getBoundingClientRect().left; let k=null; for(const q of o.g.segs.flat()) if(!k||Math.abs(q.x-x)<Math.abs(k.x-x))k=q; hover(k&&k.b); });
+  o.svg.addEventListener("pointerleave",()=>hover(null));
+  o.svg.addEventListener("blur",()=>hover(null));
+  o.svg.addEventListener("keydown",e=>{ if(!o.g||!["ArrowLeft","ArrowRight"].includes(e.key))return; e.preventDefault(); const l=o.g.segs.flat(); let k=l.findIndex(q=>q.b===hovered); k=k<0?l.length-1:Math.max(0,Math.min(l.length-1,k+(e.key==="ArrowLeft"?-1:1))); hover(l[k].b); });
+  return o;
+});
+let hovered=null;
+function bucketLabel(b){ return range==="live"?hm(b.t0)+":"+pad(D(b.t0).getSeconds()):range==="day"||range==="week"?stamp(b.t0)+"–"+hm(b.t1):range==="month"?dmy(b.t0):dm(b.t0)+" – "+dm(b.t1-1); }
+function hover(b){                  // crosshair is shared by all four graphs
+  hovered=b;
+  panels.forEach((o,i)=>{
+    const h=o.svg.querySelector(".h"); if(h)h.remove(); o.tip.hidden=true;
+    if(!b||!o.g||b.mean[i]===null) return;
+    const q=o.g.segs.flat().find(q=>q.b===b); if(!q) return;
+    o.svg.insertAdjacentHTML("beforeend",`<g class="h"><line x1="${q.x}" x2="${q.x}" y1="${o.g.m.t}" y2="${o.g.H-o.g.m.b}" stroke="var(--ink2)"/><circle cx="${q.x}" cy="${q.y}" r="4.5" fill="var(--series)" stroke="var(--surface)" stroke-width="2"/></g>`);
+    o.tip.textContent=""; const s=document.createElement("strong"); s.textContent=`${fmt(b.mean[i],i)} ${P[i].unit}`; o.tip.append(s,document.createElement("br"),bucketLabel(b));
+    if(range!=="live"||binned()) o.tip.append(document.createElement("br"),`Range ${fmt(b.lo[i],i)} to ${fmt(b.hi[i],i)}`);
+    o.tip.hidden=false; const w=o.tip.offsetWidth; o.tip.style.left=(q.x+12+w>o.g.W?Math.max(0,q.x-12-w):q.x+12)+"px";
+  });
+}
+function draw(i){
+  const o=panels[i], box=o.svg.getBoundingClientRect(), g=o.g=geometry(i,box.width||500,box.height||236,style);
+  o.title.textContent=`${label(i)} (${P[i].unit})`;
+  o.sub.textContent = (i===2&&A.est?"From TDS, not measured. ":"")+R[range].name+({line:range==="live"?"":": mean line, shaded min to max",area:range==="live"?"":": mean",bars:": mean",range:": min to max, dot at mean"}[style]);
+  o.svg.setAttribute("aria-label",`${P[i].name}, ${R[range].name}`+(A.st[i]?`, mean ${fmt(A.st[i].mean,i)} ${P[i].unit}`:", no data"));
+  o.empty.style.display=g?"none":""; 
+  if(!g){ o.svg.innerHTML=""; o.empty.textContent=real.log.length||demo?"No readings in this time range":"Connect the station to start recording, or show the demo data"; return; }
+  const {W,H,m}=g, b=H-m.b, r=W-m.r; let s="";
+  for(const t of g.yt) s+=`<line x1="${m.l}" x2="${r}" y1="${t.y}" y2="${t.y}" stroke="var(--grid)"/><text x="${m.l-8}" y="${t.y+4}" text-anchor="end">${t.s}</text>`;
+  for(const t of g.xt) s+=`<line x1="${t.x}" x2="${t.x}" y1="${b}" y2="${b-5}" stroke="var(--axis)"/><text x="${t.x}" y="${H-7}" text-anchor="middle">${t.s}</text>`;
+  s+=`<path d="M${m.l} ${m.t}V${b}H${r}" fill="none" stroke="var(--axis)"/>`;
+  if(binned()){
+    const w=Math.max(2,Math.min(26,g.bw-2)), rr=Math.min(4,w/2);
+    for(const q of g.segs.flat()){
+      const x=Math.max(m.l+1,q.x-w/2);
+      if(style==="range") s+=`<rect x="${x}" y="${q.hi}" width="${w}" height="${Math.max(3,q.lo-q.hi)}" rx="${rr}" fill="var(--series)" opacity=".38"/><circle cx="${x+w/2}" cy="${q.y}" r="${Math.min(4,Math.max(2,w/3))}" fill="var(--series)"/>`;
+      else { const up=q.y<=g.zero, h=Math.abs(g.zero-q.y), k=Math.min(rr,h), e=up?k:-k; s+=`<path d="M${x} ${g.zero}V${q.y+e}Q${x} ${q.y} ${x+k} ${q.y}H${x+w-k}Q${x+w} ${q.y} ${x+w} ${q.y+e}V${g.zero}Z" fill="var(--series)"/>`; }
+    }
+  } else for(const seg of g.segs){
+    const pt=k=>seg.map(q=>[q.x,q[k]]);
+    if(seg.length===1){ s+=`<circle cx="${seg[0].x}" cy="${seg[0].y}" r="4" fill="var(--series)"/>`; continue; }
+    if(style==="area") s+=`<linearGradient id="g${i}" x1="0" y1="${m.t}" x2="0" y2="${b}" gradientUnits="userSpaceOnUse"><stop stop-color="var(--series)" stop-opacity=".5"/><stop offset="1" stop-color="var(--series)" stop-opacity=".04"/></linearGradient><path d="${curve(pt("y"))}L${seg[seg.length-1].x} ${b}L${seg[0].x} ${b}Z" fill="url(#g${i})"/>`;
+    else if(range!=="live") s+=`<path d="${curve(pt("hi"))}${curve(pt("lo").reverse(),"L")}Z" fill="var(--series)" opacity=".18"/>`;
+    s+=`<path d="${curve(pt("y"))}" fill="none" stroke="var(--series)" stroke-width="${range==="live"?1.6:2.2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  if(range==="live"&&!binned()){ const q=g.segs[g.segs.length-1].slice(-1)[0]; s+=`<circle cx="${q.x}" cy="${q.y}" r="4.5" fill="var(--series)" stroke="var(--surface)" stroke-width="2"/>`; }
+  for(const l of g.lim) s+=`<line x1="${m.l}" x2="${r}" y1="${l.y}" y2="${l.y}" stroke="var(--limit)" stroke-width="1.5"/><text x="${r-4}" y="${l.y-5<m.t+10?l.y+14:l.y-5}" text-anchor="end" class="lim">Limit ${l.v}</text>`;
+  o.svg.innerHTML=s;
+}
+function current(){
+  const l=src().live, saved=src().log, r=l[l.length-1]||saved[saved.length-1], fresh=(demo||linked)&&r&&nowS()-r.t<15;
+  gauges.forEach((o,i)=>{
+    const guess=i===2&&r&&r.e, v=r?r.v[i]:null, [a,b]=gaugeScale(i,v), f=x=>Math.min(1,Math.max(0,(x-a)/(b-a))), [lo,hi]=limits[i];
+    o.h.textContent=guess?"Turbidity (estimate)":P[i].name; o.v.textContent=fmt(v,i); o.el.classList.toggle("old",!fresh);
+    o.arc.style.strokeDashoffset=ARC*(1-(v===null?0:f(v))); o.arc.style.visibility=v===null||f(v)===0?"hidden":"";
+    o.ok.setAttribute("d",f(hi)>f(lo)?arcPath(90,f(lo),f(hi)):""); o.lo.textContent=a; o.hi.textContent=b.toLocaleString("en-US");
+    const c=!r?["","No reading yet"]:!fresh?["","Last reading "+stamp(r.t)]:v===null?["bad","✕ No signal"]:guess?["","From TDS, not measured"]:v>hi?["bad","▲ Above limit"]:v<lo?["bad","▼ Below limit"]:["ok","✓ Within limits"];
+    o.state.className="state "+c[0]; o.state.textContent=c[1];
+  });
+}
+/* daily pattern: hour of day against date */
+let cells=[];
+function heatmap(){
+  const i=heatPick, box=$("heat"), svg=box.querySelector("svg"), W=box.clientWidth||600, H=box.clientHeight||300, m={l:46,r:4,t:4,b:24};
+  const span=range==="live"||range==="day"?7:R[range].span/DAY, per=span>60?7:1, n=Math.ceil(span/per);
+  const mid=new Date(); mid.setHours(0,0,0,0); const end=mid/1000+DAY, start=end-n*per*DAY, acc=new Map();
+  for(const r of src().log){ if(r.t<start||r.t>=end||r.v[i]===null) continue; const k=Math.floor((r.t-start)/(per*DAY))*24+D(r.t).getHours(), c=acc.get(k)||[0,0]; c[0]+=r.v[i]; c[1]++; acc.set(k,c); }
+  $("heatpanel").className="panel p"+i; $("heatsub").textContent=`Mean by hour of day, ${span===7?"last 7 days":R[range].name.toLowerCase()}${per===7?", grouped by week":""}`;
+  const e=box.querySelector(".empty"); e.style.display=acc.size?"none":""; cells=[]; svg.innerHTML=""; $("scale").textContent="";
+  if(!acc.size){ e.textContent="This fills in as the station records"; return; }
+  const vals=[...acc.values()].map(c=>c[0]/c[1]), lo=Math.min(...vals), hi=Math.max(...vals), cw=(W-m.l-m.r)/n, ch=(H-m.t-m.b)/24, gx=cw>8?2:1; let s="";
+  for(const [k,c] of acc){ const x=m.l+Math.floor(k/24)*cw, y=m.t+(k%24)*ch, v=c[0]/c[1], f=hi>lo?(v-lo)/(hi-lo):.5;
+    cells.push({x,y,v,d:start+Math.floor(k/24)*per*DAY,h:k%24}); s+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(cw-gx).toFixed(1)}" height="${(ch-1.5).toFixed(1)}" rx="1.5" fill="color-mix(in srgb,var(--series) ${Math.round(8+92*f)}%,var(--surface))"/>`; }
+  for(const h of [0,6,12,18]) s+=`<text x="${m.l-8}" y="${m.t+h*ch+10}" text-anchor="end">${pad(h)}:00</text>`;
+  const step=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(W/90)))); for(let k=0;k<n;k+=step) if(m.l+k*cw+44<W) s+=`<text x="${m.l+k*cw}" y="${H-6}">${dm(start+k*per*DAY+HOUR)}</text>`;
+  svg.innerHTML=s; svg.setAttribute("aria-label",`${P[i].name} by hour of day, from ${fmt(lo,i)} to ${fmt(hi,i)} ${P[i].unit}`);
+  $("scale").append(fmt(lo,i),document.createElement("i"),`${fmt(hi,i)} ${P[i].unit}`); box.dataset.cw=cw; box.dataset.ch=ch; box.dataset.per=per;
+}
+$("heat").onpointermove=e=>{ const b=$("heat").getBoundingClientRect(), x=e.clientX-b.left, y=e.clientY-b.top, t=$("heat").querySelector(".tip"), c=cells.find(c=>x>=c.x&&x<c.x+ +$("heat").dataset.cw&&y>=c.y&&y<c.y+ +$("heat").dataset.ch);
+  t.hidden=!c; if(!c) return; t.textContent=`${fmt(c.v,heatPick)} ${P[heatPick].unit}, ${$("heat").dataset.per==="7"?"week of ":""}${dm(c.d+HOUR)}, ${pad(c.h)}:00–${pad((c.h+1)%24)}:00`; t.style.top=Math.max(0,y-40)+"px"; t.style.left=Math.max(0,Math.min(b.width-t.offsetWidth,x-t.offsetWidth/2))+"px"; };
+$("heat").onpointerleave=()=>$("heat").querySelector(".tip").hidden=true;
+const statRows=()=>{ const [u,us]=slopeUnit(); return {head:["Parameter","n","Mean","SD","Median","Min","Max","Trend/"+(u==="month"?"mo":u),"R²","Change*","In limits"],
+  rows:P.map((p,i)=>{const s=A.st[i]; const sg=(v,e)=>(v>0&&+v.toFixed(P[i].dp+e)?"+":"")+fmt(v,i,e);
+    return [`${label(i)} (${p.unit})`,...(s?[s.n.toLocaleString("en-US"),fmt(s.mean,i,1),fmt(s.sd,i,1),fmt(s.median,i,1),fmt(s.min,i),fmt(s.max,i),s.cover>=.5?sg(s.slope*us,1):"–",s.cover>=.5?s.r2.toFixed(2):"–",s.delta===null?"–":sg(s.delta,1),i===2&&A.est?"–":s.ok.toFixed(s.ok>99&&s.ok<100?1:0)+"%"]:Array(10).fill("–"))];})}; };
+const perLabel=b=>range==="live"?hm(b.t0):range==="day"?stamp(b.t0):range==="week"?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][D(b.t0).getDay()]+" "+dm(b.t0):range==="month"?`${dm(b.t0)} – ${dm(b.t1-1)}`:MON[D(b.t0).getMonth()]+" "+D(b.t0).getFullYear();
+const perRows=()=>({head:["Period",...P.map((p,i)=>i===2&&A.est?`Turbidity est. (${p.unit})`:`${p.name} (${p.unit})`)],rows:[...A.periods].reverse().map(b=>[perLabel(b),...b.mean.map((v,i)=>fmt(v,i,1))])});
+const fill=(id,t)=>{ $(id).innerHTML=`<thead><tr>${t.head.map(h=>`<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr><th scope="row">${r[0]}</th>${r.slice(1).map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>`; };
+function render(){
+  analyse(); const keep=hovered&&hovered.t0; P.forEach((_,i)=>draw(i)); current();
+  hover(keep?A.buckets.find(b=>b.t0===keep)||null:null);
+  $("statsub").textContent=`${R[range].name}. ${range==="live"?"Based on 2-second readings.":"Based on 10-minute averages. *Change in mean against the period before."}${A.est?" "+EST_NOTE:""}`;
+  fill("stats",statRows()); fill("periods",perRows()); $("pertitle").textContent=R[range].per;
+  $("findings").replaceChildren(...A.findings.map(f=>{const l=document.createElement("li");l.textContent=f;return l;}));
+  $("corr").innerHTML=`<thead><tr><th></th>${P.map(p=>`<th scope="col">${p.name}</th>`).join("")}</tr></thead><tbody>${P.map((p,a)=>`<tr><th scope="row">${p.name}</th>${A.corr[a].map((r,b)=>`<td${r!==null&&a!==b?` style="background:rgba(var(--${r>0?"pos":"neg"}),${(Math.abs(r)*.35).toFixed(2)})"`:""}>${r===null?"–":r.toFixed(2)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  if(range!=="live"||nowS()-heatAt>60||!cells.length){ heatmap(); heatAt=nowS(); }
+  $("pdf").disabled=$("csv").disabled=!A.rows.length;
+  document.querySelectorAll("#ranges button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.r===range));
+}
+let heatAt=0;
+function tick(){ if(range==="live") render(); else current(); }
+
+/* ================= Station details ================= */
+const coordText=()=>`${Math.abs(station.lat).toFixed(5)}° ${station.lat<0?"S":"N"}, ${Math.abs(station.lon).toFixed(5)}° ${station.lon<0?"W":"E"}`;
+const button=(text,fn)=>{const b=document.createElement("button");b.textContent=text;b.onclick=fn;return b;};
+function showStation(){
+  document.title=station.name; $("title").textContent=station.name;
+  const ph=$("photo"); ph.textContent="";
+  if(station.photo){ const bg=document.createElement("i"), im=new Image(); bg.style.backgroundImage=`url(${station.photo})`; im.src=station.photo; im.alt="Photo of "+station.name; ph.append(bg,im); }
+  else ph.append(button("Add product photo",openSetup));
+  const mp=$("map"), c=$("coords"); mp.textContent=""; c.textContent="";
+  if(station.lat===null){ mp.append(button("Add location",openSetup)); return; }
+  c.textContent=coordText(); const a=document.createElement("a"); a.href=`https://www.google.com/maps?q=${station.lat},${station.lon}`; a.target="_blank"; a.rel="noopener"; a.textContent="Open in Google Maps"; c.append(a);
+  if(!navigator.onLine){ mp.textContent="The map needs an internet connection"; return; }
+  const f=document.createElement("iframe"), dy=.006, dx=.009, box=[Math.max(-180,station.lon-dx),Math.max(-90,station.lat-dy),Math.min(180,station.lon+dx),Math.min(90,station.lat+dy)];
+  f.title="Map of the station location"; f.src=`https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(box.map(v=>v.toFixed(6)).join(","))}&layer=mapnik&marker=${encodeURIComponent(station.lat+","+station.lon)}`; mp.append(f);
+}
+addEventListener("online",showStation);
+let newPhoto="";
+function preview(){ $("fPrev").style.backgroundImage=newPhoto?`url(${newPhoto})`:""; $("fPrev").textContent=newPhoto?"":"No photo"; }
+const formError=s=>{ $("fErr").textContent=s; $("fErr").hidden=!s; };
+function openSetup(){
+  $("fName").value=station.name===DEFAULT_NAME?"":station.name; $("fName").placeholder=DEFAULT_NAME;
+  $("fLat").value=station.lat??""; $("fLon").value=station.lon??""; $("fFile").value=""; newPhoto=station.photo; preview(); formError("");
+  $("fSkip").textContent=pref.get("asked",false)?"Cancel":"Skip for now"; $("setup").showModal();
+}
+$("setup").addEventListener("close",()=>pref.set("asked",true));
+$("fSkip").onclick=()=>$("setup").close();
+$("fFile").onchange=async e=>{             // shrink the photo so it fits in browser storage
+  const file=e.target.files[0]; if(!file) return; const url=URL.createObjectURL(file), im=new Image();
+  try{ im.src=url; await im.decode(); const k=Math.min(1,1000/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
+    const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); newPhoto=c.toDataURL("image/jpeg",.85); preview(); formError("");
+  }catch(err){ formError("That file could not be opened as a photo. Use a JPG or PNG."); }
+  URL.revokeObjectURL(url);
+};
+$("fLat").oninput=()=>{                    // pasting "lat, lon" fills both boxes
+  const m=$("fLat").value.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/); if(m){ $("fLat").value=m[1]; $("fLon").value=m[2]; }
+};
+$("form").onsubmit=e=>{
+  e.preventDefault(); const a=$("fLat").value.trim(), o=$("fLon").value.trim(), lat=Number(a), lon=Number(o);
+  if(!a!==!o) return formError("Enter both latitude and longitude, or leave both empty.");
+  if(a&&!(Math.abs(lat)<=90)) return formError("Latitude must be a number from -90 to 90.");
+  if(o&&!(Math.abs(lon)<=180)) return formError("Longitude must be a number from -180 to 180.");
+  station={name:$("fName").value.trim()||DEFAULT_NAME,lat:a?lat:null,lon:a?lon:null,photo:newPhoto};
+  const ok=pref.set("station",station); $("setup").close(); showStation();
+  note(ok?"":"This browser did not allow saving, so the station details will be lost when the page closes.");
+};
+
+/* ================= Downloads ================= */
+function save(name,data,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([data],{type})); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),10000); }
+const fileName=ext=>{const d=new Date();return `${station.name.replace(/[^\p{L}\p{N}]+/gu,"_").replace(/^_|_$/g,"")||"Station"}_${demo?"DEMO_":""}${R[range].label}_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.${ext}`;};
+function downloadCSV(){
+  analyse(); const iso=t=>{const d=D(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${hm(t)}:${pad(d.getSeconds())}`;};
+  save(fileName("csv"),"\ufeffTime,Temperature (°C),Humidity (%),Turbidity (NTU),TDS (ppm),Turbidity source"+(demo?",Source":"")+"\r\n"+A.rows.map(r=>[iso(r.t),...r.v.map((v,i)=>v===null?"":v.toFixed(P[i].dp+1)),r.v[2]===null?"":r.e?"Estimated from TDS":"Sensor",...(demo?["SIMULATED"]:[])].join(",")).join("\r\n"),"text/csv");
+}
+class PDF{                          // small A4 PDF writer, no library needed
+  constructor(){ this.pages=[]; this.c=document.createElement("canvas").getContext("2d"); this.add(); }
+  image(url,x,y,w,h){ this.img={d:atob(url.split(",")[1]),w:0,h:0}; const b=this.img.d; // read size from the JPEG header
+    for(let i=2;i<b.length;){ const k=b.charCodeAt(i+1), at=j=>b.charCodeAt(i+j); if(k>=0xC0&&k<=0xC2){ this.img.h=at(5)*256+at(6); this.img.w=at(7)*256+at(8); break; } i+=2+at(2)*256+at(3); }
+    const f=Math.min(w/this.img.w,h/this.img.h), iw=this.img.w*f, ih=this.img.h*f; this.o.push(`q ${this.n(iw)} 0 0 ${this.n(ih)} ${this.n(x+w-iw)} ${this.n(842-y-ih)} cm /Im Do Q`); }
+  add(){ this.o=[]; this.pages.push(this.o); }
+  n(v){ return (+v).toFixed(2); }
+  width(s,z,b){ this.c.font=`${b?"bold ":""}${z*10}px Helvetica, Arial, "Liberation Sans", sans-serif`; return this.c.measureText(s).width/10; }
+  text(x,y,s,z=9,{b=false,a="l",c="0.1 0.1 0.1"}={}){
+    s=String(s); if(a!=="l") x-=this.width(s,z,b)*(a==="r"?1:.5);
+    s=s.replace(/−/g,"-").replace(/–/g,"\x96").replace(/[^\x00-\xff]/g,"?").replace(/[\\()]/g,"\\$&");
+    this.o.push(`BT /F${b?2:1} ${z} Tf ${c} rg ${this.n(x)} ${this.n(842-y)} Td (${s}) Tj ET`);
+  }
+  line(pts,w=.5,c="0.7 0.7 0.7"){ this.o.push(`${c} RG ${w} w 1 j ${pts.map((p,i)=>`${this.n(p[0])} ${this.n(842-p[1])} ${i?"l":"m"}`).join(" ")} S`); }
+  area(pts,c){ this.o.push(`${c} rg ${pts.map((p,i)=>`${this.n(p[0])} ${this.n(842-p[1])} ${i?"l":"m"}`).join(" ")} h f`); }
+  wrap(x,y,s,w,z=9.5){ let l=""; for(const k of s.split(" ")){ if(l&&this.width(l+" "+k,z)>w){ this.text(x,y,l,z); y+=z*1.4; l=k; } else l=l?l+" "+k:k; } this.text(x,y,l,z); return y+z*1.4; }
+  table(x,y,w,t,first,z=8.5){
+    const n=t.head.length, cw=(w-first)/(n-1), put=(r,b,yy)=>r.forEach((c,i)=>i?this.text(x+first+cw*i,yy,c,z,{b,a:"r"}):this.text(x,yy,c,z,{b}));
+    put(t.head,true,y); this.line([[x,y+5],[x+w,y+5]],.8,"0.2 0.2 0.2"); y+=17;
+    for(const r of t.rows){ put(r,false,y); this.line([[x,y+5],[x+w,y+5]],.3,"0.85 0.85 0.85"); y+=16; } return y;
+  }
+  build(){
+    const objs=["<</Type/Catalog/Pages 2 0 R>>","","<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>","<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>"], kids=[];
+    if(this.img) objs.push(`<</Type/XObject/Subtype/Image/Width ${this.img.w}/Height ${this.img.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${this.img.d.length}>>\nstream\n${this.img.d}\nendstream`);
+    for(const p of this.pages){ const s=p.join("\n"); objs.push(`<</Length ${s.length}>>\nstream\n${s}\nendstream`); objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>${this.img?"/XObject<</Im 5 0 R>>":""}>>/Contents ${objs.length} 0 R>>`); kids.push(objs.length+" 0 R"); }
+    objs[1]=`<</Type/Pages/Count ${kids.length}/Kids[${kids.join(" ")}]>>`;
+    let f="%PDF-1.4\n"; const off=[]; objs.forEach((o,i)=>{off.push(f.length);f+=`${i+1} 0 obj\n${o}\nendobj\n`;}); const xr=f.length;
+    f+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<</Size ${objs.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+    return Uint8Array.from(f,c=>c.charCodeAt(0));
+  }
+}
+function downloadPDF(){
+  analyse(); const d=new PDF(), L=42, W=511, grey={c:"0.4 0.4 0.4"}; let y=58;
+  if(station.photo) d.image(station.photo,L+W-120,38,120,84);
+  let ts=18; while(ts>10&&d.width(station.name,ts,true)>W-(station.photo?135:0)) ts--;
+  d.text(L,y,station.name,ts,{b:true}); y+=19;
+  d.text(L,y,`Analysis report: ${R[range].name.toLowerCase()}`,10.5,grey); y+=14;
+  d.text(L,y,`${dmy(A.t0)}, ${hm(A.t0)} to ${dmy(A.t1)}, ${hm(A.t1)}`,9,grey); y+=13;
+  if(station.lat!==null){ d.text(L,y,"Location: "+coordText(),9,grey); y+=13; }
+  d.text(L,y,`Generated ${dmy(nowS())}, ${hm(nowS())}`,9,grey);
+  if(demo){ y+=16; d.text(L,y,"SIMULATED DEMO DATA. NOT MEASURED BY THE STATION.",10,{b:true,c:"0.75 0.1 0.1"}); }
+  y=Math.max(y+10,station.photo?132:0); d.line([[L,y],[L+W,y]],1.2,"0.1 0.1 0.1"); y+=22;
+  d.text(L,y,"Findings",12,{b:true}); y+=17;
+  for(const f of A.findings){ d.text(L,y,"•".replace("•","\x95"),9.5); y=d.wrap(L+12,y,f,W-12)+2; }
+  y+=12; d.text(L,y,"Statistical summary",12,{b:true}); y+=18; y=d.table(L,y,W,statRows(),88,7.6)+2;
+  d.text(L,y,"SD: standard deviation. R²: how well a straight line fits (0 to 1). *Change in mean against the period before.",7.5,grey); y+=24;
+  const gw=W/2-6, room=(800-y)/2-34, gh=room>=115?Math.min(165,room):165;
+  if(y+2*(gh+30)>800){ d.add(); y=58; }
+  P.forEach((p,i)=>{
+    const x0=L+(i%2)*(gw+12), y0=y+Math.floor(i/2)*(gh+32), g=geometry(i,gw,gh);
+    d.text(x0,y0,`${label(i)} (${p.unit})`,10,{b:true}); const oy=y0+4;
+    if(!g){ d.text(x0,y0+30,"No valid readings",9,grey); return; }
+    const {m}=g,b=gh-m.b,r=gw-m.r,q=(a,c)=>[x0+a,oy+c];
+    for(const s of g.segs) if(range!=="live"&&s.length>1) d.area([...s.map(k=>q(k.x,k.hi)),...[...s].reverse().map(k=>q(k.x,k.lo))],"0.85 0.91 0.98");
+    for(const t of g.yt){ d.line([q(m.l,t.y),q(r,t.y)],.3,"0.87 0.87 0.87"); d.text(x0+m.l-5,oy+t.y+2.5,t.s,7.5,{a:"r",...grey}); }
+    for(const t of g.xt){ d.line([q(t.x,b),q(t.x,b-4)],.5,"0.5 0.5 0.5"); d.text(x0+t.x,oy+b+12,t.s,7.5,{a:"c",...grey}); }
+    d.line([q(m.l,m.t),q(m.l,b),q(r,b)],.6,"0.5 0.5 0.5");
+    for(const s of g.segs){ const l=s.map(k=>q(k.x,k.y)); d.line(l.length>1?l:[[l[0][0]-1.5,l[0][1]],[l[0][0]+1.5,l[0][1]]],l.length>1?1.2:3,"0.145 0.49 0.878"); }
+    for(const l of g.lim){ d.line([q(m.l,l.y),q(r,l.y)],.8,"0.86 0.24 0.24"); d.text(x0+r-3,oy+(l.y-4<m.t+8?l.y+9:l.y-4),"Limit "+l.v,7.5,{a:"r",...grey}); }
+  });
+  d.add(); y=58;
+  d.text(L,y,R[range].per,12,{b:true}); y+=18; y=d.table(L,y,W,perRows(),110)+20;
+  d.text(L,y,"Correlation (Pearson r)",12,{b:true}); y+=18;
+  y=d.table(L,y,W,{head:["",...P.map(p=>p.name)],rows:P.map((p,a)=>[p.name,...A.corr[a].map(r=>r===null?"–":r.toFixed(2))])},110)+20;
+  d.text(L,y,"Method",12,{b:true}); y+=16;
+  for(const s of [...(A.est?[EST_NOTE]:[]),
+    range==="live"?"Values are the 2-second readings received over Bluetooth.":"Statistics use 10-minute averages. On the graphs, the line is the mean and the shaded area runs from the lowest to the highest 10-minute average.",
+    "Sensors: DHT11 (air temperature and humidity), DFRobot Gravity analog turbidity, DFRobot Gravity analog TDS. Turbidity and TDS come from general conversion formulas and are approximate unless calibrated against known solutions.",
+    "Limits used: "+P.map((p,i)=>`${p.name} ${limits[i][0]} to ${limits[i][1]} ${p.unit}`).join("; ")+"."]) y=d.wrap(L,y,s,W)+4;
+  d.pages.forEach((pg,i)=>{ d.o=pg; d.text(L+W,815,`Page ${i+1} of ${d.pages.length}`,8,{a:"r",...grey}); if(demo)d.text(L,815,"Simulated demo data",8,grey); });
+  save(fileName("pdf"),d.build(),"application/pdf");
+}
+
+/* ================= Start ================= */
+function setTheme(t){ document.documentElement.dataset.theme=t; $("theme").textContent=t==="dark"?"Light mode":"Dark mode"; pref.set("theme",t); }
+setTheme(pref.get("theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+showStation(); $("edit").onclick=openSetup;
+const setColors=c=>{ document.documentElement.dataset.colors=c; pref.set("colors",c); };
+setColors(pref.get("colors","vivid")); $("colors").value=document.documentElement.dataset.colors; $("colors").onchange=e=>setColors(e.target.value);
+$("style").value=style; $("style").onchange=e=>{ style=e.target.value; hovered=null; pref.set("style",style); render(); };
+$("smooth").checked=smooth; $("smooth").onchange=e=>{ smooth=e.target.checked; pref.set("smooth",smooth); render(); };
+P.forEach((p,i)=>$("heatpick").append(new Option(p.name,i))); $("heatpick").value=heatPick; $("heatpick").onchange=e=>{ heatPick=+e.target.value; pref.set("heat",heatPick); heatmap(); };
+$("theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+$("connect").onclick=connect; $("demo").onclick=toggleDemo; $("pdf").onclick=downloadPDF; $("csv").onclick=downloadCSV;
+for(const k in R){ const b=document.createElement("button"); b.dataset.r=k; b.textContent=R[k].label; b.onclick=()=>{range=k;hovered=null;pref.set("range",k);render();}; $("ranges").append(b); }
+P.forEach((p,i)=>{ const f=document.createElement("fieldset"); f.innerHTML=`<legend>${p.name} (${p.unit})</legend><label>Lowest<input type="number" step="any" value="${+limits[i][0]}"></label> <label>Highest<input type="number" step="any" value="${+limits[i][1]}"></label>`;
+  f.querySelectorAll("input").forEach((n,k)=>n.onchange=()=>{ const v=parseFloat(n.value); if(isFinite(v)){limits[i][k]=v;pref.set("limits",limits);render();} else n.value=limits[i][k]; }); $("limits").append(f); });
+let rz; new ResizeObserver(()=>{clearTimeout(rz);rz=setTimeout(()=>{if(A&&!$("dash").hidden){P.forEach((_,i)=>draw(i));heatmap();}},80);}).observe($("charts"));
+setInterval(()=>{ range==="live"?current():render(); },60000); setInterval(current,5000);
+render(); page();
+openDB().then(async()=>{ for(const r of await readAll("device"))device.set(r.t,r); for(const r of await readAll("minute"))minutes.set(r.t,r); rebuildLog(); cells=[]; setStatus(); render(); if(!pref.get("asked",false)) openSetup(); });
+</script>
+</body>
+</html>
